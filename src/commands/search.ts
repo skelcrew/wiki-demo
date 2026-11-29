@@ -5,7 +5,7 @@ export const searchUsage = "Usage: wiki search <word>";
 
 /** A case-insensitive pattern for the word, matching it inside longer words too. */
 function wordPattern(word: string): RegExp {
-  return new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  return new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
 }
 
 /**
@@ -15,7 +15,9 @@ function wordPattern(word: string): RegExp {
  * arguments are joined with spaces, like `wiki show`. Returns the exit code.
  */
 export default function search(args: string[]): number {
-  const word = args.join(" ").trim();
+  // Line breaks become spaces: a word with one could never match a single
+  // line, and they would break the one-line messages.
+  const word = args.join(" ").replace(/\s+/g, " ").trim();
   if (word === "") {
     console.error(searchUsage);
     return 1;

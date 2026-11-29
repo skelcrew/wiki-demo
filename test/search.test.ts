@@ -96,3 +96,28 @@ test("without a word prints the usage and fails", () => {
   expect(error).toHaveBeenCalledWith(searchUsage);
   expect(log).not.toHaveBeenCalled();
 });
+
+test("matches case pairs outside the Basic Multilingual Plane", () => {
+  withColor(false);
+  writePage("Home", "Deseret 𐐨 here\n");
+  expect(search(["𐐀"])).toBe(0);
+  expect(printed()).toEqual(["Home", "  Deseret 𐐨 here"]);
+});
+
+test("a word with a line break still gives a one-line message", () => {
+  expect(search(["a\nb"])).toBe(0);
+  expect(printed()).toEqual(['No pages contain "a b".']);
+});
+
+test("each color guard turns off the highlight on its own", () => {
+  writePage("Home", "cat\n");
+  // NO_COLOR set, on a terminal.
+  process.env.NO_COLOR = "1";
+  process.stdout.isTTY = true;
+  search(["cat"]);
+  // NO_COLOR unset, not a terminal.
+  delete process.env.NO_COLOR;
+  process.stdout.isTTY = false;
+  search(["cat"]);
+  expect(printed()).toEqual(["Home", "  cat", "Home", "  cat"]);
+});
