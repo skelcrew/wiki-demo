@@ -1,5 +1,6 @@
 // Terminal highlighting shared by the commands. Colors are skipped when
-// NO_COLOR is set or stdout isn't a terminal.
+// NO_COLOR is set to a non-empty value (see https://no-color.org) or stdout
+// isn't a terminal.
 
 import { LINK_PATTERN } from "./pages";
 
