@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import links, { linksUsage } from "../src/commands/links";
-import { writePage } from "../src/pages";
+import { pagePath, writePage } from "../src/pages";
 
 let dir: string;
 let oldCwd: string;
@@ -67,6 +67,36 @@ test("an unknown page prints a one-line error and fails", () => {
   expect(error).toHaveBeenCalledTimes(1);
   expect(error.mock.calls[0]![0]).toBe('wiki links: no page named "Nope"');
   expect(log).not.toHaveBeenCalled();
+});
+
+test("a title with a line break still gives a one-line error", () => {
+  expect(links(["Unknown\nTitle"])).toBe(1);
+  expect(error).toHaveBeenCalledTimes(1);
+  const text = String(error.mock.calls[0]![0]);
+  expect(text.split("\n")).toHaveLength(1);
+  expect(text).toBe('wiki links: no page named "Unknown\\nTitle"');
+  expect(log).not.toHaveBeenCalled();
+});
+
+test("a directory named like a page is not a page", () => {
+  writePage("Home", "[[Target]]\n");
+  mkdirSync(pagePath("Target"));
+  expect(links(["Target"])).toBe(1);
+  expect(error.mock.calls[0]![0]).toBe('wiki links: no page named "Target"');
+});
+
+test.skipIf(process.getuid?.() === 0)("an unreadable page gives an error naming it", () => {
+  writePage("Target", "");
+  writePage("Locked", "[[Target]]\n");
+  chmodSync(pagePath("Locked"), 0o000);
+  try {
+    expect(links(["Target"])).toBe(1);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls[0]![0]).toStartWith('wiki links: can\'t read the page "Locked"');
+    expect(log).not.toHaveBeenCalled();
+  } finally {
+    chmodSync(pagePath("Locked"), 0o644);
+  }
 });
 
 test("an invalid title prints an error and fails", () => {

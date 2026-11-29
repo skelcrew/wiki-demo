@@ -1,6 +1,15 @@
-import { listPages, pageExists, parseLinks, readPage } from "../pages";
+import { checkTitle, listPages, parseLinks, readPage } from "../pages";
 
 export const linksUsage = "Usage: wiki links <title>";
+
+/** Escapes line breaks so a diagnostic stays on one line. */
+function oneLine(text: string): string {
+  return text.replace(/\r/g, "\\r").replace(/\n/g, "\\n");
+}
+
+function message(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
 
 /**
  * `wiki links <title>`: prints the title of every page that contains a
@@ -16,19 +25,34 @@ export default function links(args: string[]): number {
   }
 
   try {
-    if (!pageExists(title)) {
-      console.error(`wiki links: no page named "${title}"`);
-      return 1;
-    }
+    checkTitle(title);
   } catch (err) {
-    console.error(`wiki links: ${err instanceof Error ? err.message : String(err)}`);
+    console.error(oneLine(`wiki links: ${message(err)}`));
     return 1;
   }
 
-  // listPages() is already sorted, so the result is too.
-  const linking = listPages().filter((page) => parseLinks(readPage(page)).includes(title));
+  // Only regular .md files count as pages, the same set `wiki list` shows.
+  // listPages() is sorted, so the result is too.
+  const pages = listPages();
+  if (!pages.includes(title)) {
+    console.error(oneLine(`wiki links: no page named "${title}"`));
+    return 1;
+  }
+
+  const linking: string[] = [];
+  for (const page of pages) {
+    let text: string;
+    try {
+      text = readPage(page);
+    } catch (err) {
+      console.error(oneLine(`wiki links: can't read the page "${page}": ${message(err)}`));
+      return 1;
+    }
+    if (parseLinks(text).includes(title)) linking.push(page);
+  }
+
   if (linking.length === 0) {
-    console.log(`No pages link to "${title}".`);
+    console.log(oneLine(`No pages link to "${title}".`));
     return 0;
   }
   for (const page of linking) console.log(page);
