@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import links, { linksUsage } from "../src/commands/links";
-import { pagePath, writePage } from "../src/pages";
+import { pagePath, pagesDir, writePage } from "../src/pages";
 
 let dir: string;
 let oldCwd: string;
@@ -97,6 +97,23 @@ test.skipIf(process.getuid?.() === 0)("an unreadable page gives an error naming 
   } finally {
     chmodSync(pagePath("Locked"), 0o644);
   }
+});
+
+// Only meaningful where the filesystem ignores case, such as macOS by default.
+test("on a case-insensitive filesystem, a title in other case finds the page", () => {
+  writePage("Home", "");
+  writePage("Source", "[[home]]\n");
+  if (!existsSync(pagePath("home"))) return;
+  expect(links(["home"])).toBe(0);
+  expect(printed()).toEqual(["Source"]);
+});
+
+test("a pages path that isn't a folder gives a one-line error", () => {
+  writeFileSync(pagesDir(), "not a folder");
+  expect(links(["Home"])).toBe(1);
+  expect(error).toHaveBeenCalledTimes(1);
+  expect(String(error.mock.calls[0]![0]).split("\n")).toHaveLength(1);
+  expect(log).not.toHaveBeenCalled();
 });
 
 test("an invalid title prints an error and fails", () => {

@@ -1,4 +1,5 @@
-import { checkTitle, listPages, parseLinks, readPage } from "../pages";
+import { statSync } from "node:fs";
+import { listPages, pagePath, pagesDir, parseLinks, readPage } from "../pages";
 
 export const linksUsage = "Usage: wiki links <title>";
 
@@ -24,18 +25,26 @@ export default function links(args: string[]): number {
     return 1;
   }
 
+  // A page is a regular file. The lookup goes through the filesystem, so on a
+  // case-insensitive one `home` finds `Home.md`, as in `wiki show`.
+  let isPage: boolean;
   try {
-    checkTitle(title);
+    isPage = statSync(pagePath(title), { throwIfNoEntry: false })?.isFile() ?? false;
   } catch (err) {
     console.error(oneLine(`wiki links: ${message(err)}`));
     return 1;
   }
-
-  // Only regular .md files count as pages, the same set `wiki list` shows.
-  // listPages() is sorted, so the result is too.
-  const pages = listPages();
-  if (!pages.includes(title)) {
+  if (!isPage) {
     console.error(oneLine(`wiki links: no page named "${title}"`));
+    return 1;
+  }
+
+  // listPages() is sorted, so the result is too.
+  let pages: string[];
+  try {
+    pages = listPages();
+  } catch (err) {
+    console.error(oneLine(`wiki links: can't list the pages in ${pagesDir()}: ${message(err)}`));
     return 1;
   }
 
